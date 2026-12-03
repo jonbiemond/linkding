@@ -11,7 +11,7 @@ COPY bookmarks/styles ./bookmarks/styles
 RUN npm run build
 
 
-FROM python:3.13.7-slim-trixie AS build-deps
+FROM python:3.15.2-slim-trixie AS build-deps
 # Add required packages
 # build-essential pkg-config: build Python packages from source
 # libicu-dev libsqlite3-dev: build Sqlite ICU extension
@@ -19,7 +19,7 @@ FROM python:3.13.7-slim-trixie AS build-deps
 RUN apt-get update && apt-get -y install build-essential pkg-config libicu-dev libsqlite3-dev libffi-dev libpcre2-dev wget unzip
 WORKDIR /etc/linkding
 # install uv, use installer script for now as distroless images are not availabe for armv7
-ADD https://astral.sh/uv/0.8.13/install.sh /uv-installer.sh
+ADD https://astral.sh/uv/0.13.12/install.sh /uv-installer.sh
 RUN chmod +x /uv-installer.sh && /uv-installer.sh
 # install python dependencies
 COPY pyproject.toml uv.lock ./
@@ -46,7 +46,7 @@ RUN wget https://www.sqlite.org/${SQLITE_RELEASE_YEAR}/sqlite-amalgamation-${SQL
     gcc -fPIC -shared icu.c `pkg-config --libs --cflags icu-uc icu-io` -o libicu.so
 
 
-FROM python:3.13.7-slim-trixie AS linkding
+FROM python:3.15.2-slim-trixie AS linkding
 LABEL org.opencontainers.image.source="https://github.com/sissbruecker/linkding"
 # install runtime dependencies
 RUN apt-get update && apt-get -y install media-types libpq-dev libicu-dev libssl3t64 libpcre2-8-0 curl
