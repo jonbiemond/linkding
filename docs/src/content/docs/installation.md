@@ -8,6 +8,8 @@ The Docker image is compatible with ARM platforms, so it can be run on a Raspber
 
 linkding uses an SQLite database by default.
 Alternatively, linkding supports PostgreSQL, see the [database options](/options#ld_db_engine) for more information.
+> [!WARNING]
+> PostgreSQL support removed! Revert commit to add it back.
 
 ##  Using Docker
 

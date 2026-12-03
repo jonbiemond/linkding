@@ -14,18 +14,16 @@ RUN npm run build
 FROM python:3.13.7-alpine3.22 AS build-deps
 # Add required packages
 # alpine-sdk linux-headers pkgconfig: build Python packages from source
-# libpq-dev: build Postgres client from source
 # icu-dev sqlite-dev: build Sqlite ICU extension
 # libffi-dev openssl-dev rust cargo: build Python cryptography from source
 # pcre2-dev: build uwsgi with internal routing support
-RUN apk update && apk add alpine-sdk linux-headers libpq-dev pkgconfig icu-dev sqlite-dev libffi-dev openssl-dev pcre2-dev rust cargo
+RUN apk update && apk add alpine-sdk linux-headers pkgconfig icu-dev sqlite-dev libffi-dev openssl-dev pcre2-dev rust cargo
 WORKDIR /etc/linkding
 # install uv, use installer script for now as distroless images are not availabe for armv7
 ADD https://astral.sh/uv/0.8.13/install.sh /uv-installer.sh
 RUN chmod +x /uv-installer.sh && /uv-installer.sh
 # install python dependencies
 COPY pyproject.toml uv.lock ./
-RUN /root/.local/bin/uv sync --no-dev --group postgres
 
 
 FROM build-deps AS compile-icu

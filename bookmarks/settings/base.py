@@ -260,35 +260,18 @@ LD_CORS_ALLOWED_ORIGINS = os.getenv("LD_CORS_ALLOWED_ORIGINS", "")
 # Database
 # https://docs.djangoproject.com/en/2.2/ref/settings/#databases
 
-LD_DB_ENGINE = os.getenv("LD_DB_ENGINE", "sqlite")
-LD_DB_HOST = os.getenv("LD_DB_HOST", "localhost")
-LD_DB_DATABASE = os.getenv("LD_DB_DATABASE", "linkding")
-LD_DB_USER = os.getenv("LD_DB_USER", "linkding")
-LD_DB_PASSWORD = os.getenv("LD_DB_PASSWORD", None)
-LD_DB_PORT = os.getenv("LD_DB_PORT", None)
 LD_DB_OPTIONS = json.loads(os.getenv("LD_DB_OPTIONS") or "{}")
 
-if LD_DB_ENGINE == "postgres":
-    default_database = {
-        "ENGINE": "django.db.backends.postgresql_psycopg2",
-        "NAME": LD_DB_DATABASE,
-        "USER": LD_DB_USER,
-        "PASSWORD": LD_DB_PASSWORD,
-        "HOST": LD_DB_HOST,
-        "PORT": LD_DB_PORT,
-        "OPTIONS": LD_DB_OPTIONS,
-    }
-else:
-    default_database = {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": os.path.join(BASE_DIR, "data", "db.sqlite3"),
-        "OPTIONS": LD_DB_OPTIONS,
-        # Creating a connection loads the ICU extension into the SQLite
-        # connection, and also loads an ICU collation. The latter causes a
-        # memory leak, so try to counter that by making connections indefinitely
-        # persistent.
-        "CONN_MAX_AGE": None,
-    }
+default_database = {
+    "ENGINE": "django.db.backends.sqlite3",
+    "NAME": os.path.join(BASE_DIR, "data", "db.sqlite3"),
+    "OPTIONS": LD_DB_OPTIONS,
+    # Creating a connection loads the ICU extension into the SQLite
+    # connection, and also loads an ICU collation. The latter causes a
+    # memory leak, so try to counter that by making connections indefinitely
+    # persistent.
+    "CONN_MAX_AGE": None,
+}
 
 DATABASES = {"default": default_database}
 
