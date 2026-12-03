@@ -21,14 +21,6 @@ try:
 except:
     SECRET_KEY = get_random_secret_key()
 
-# Set ALLOWED_HOSTS
-# By default look in the HOST_NAME environment variable, if that is not set then allow all hosts
-host_name = os.environ.get("HOST_NAME")
-if host_name:
-    ALLOWED_HOSTS = [host_name]
-else:
-    ALLOWED_HOSTS = ["*"]
-
 # Logging
 LOGGING = {
     "version": 1,

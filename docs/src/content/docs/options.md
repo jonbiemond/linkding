@@ -24,6 +24,13 @@ Follow the docker-compose setup in the README and copy `.env.sample` to `.env`. 
 
 ## List of options
 
+### `LD_APP_URL`
+
+Values: `String` | Default = `http://127.0.0.1:8000`
+
+The url linkding will be accessed from.
+Used for Django `ALLOWED_HOST` and `CSRF_TRUSTED_ORIGINS` setting.
+
 ### `LD_SUPERUSER_NAME`
 
 Values: `String` | Default = None
@@ -274,21 +281,6 @@ Multiple origins can be specified by separating them with a comma (`,`). Wildcar
 
 Cross-origin requests must authenticate using an API token in the `Authorization` header.
 If you need more control over CORS headers, configure them in your reverse proxy instead.
-
-### `LD_CSRF_TRUSTED_ORIGINS`
-
-Values: `String` | Default = None
-
-List of trusted origins / host names to allow for `POST` requests, for example when logging in, or saving bookmarks.
-For these type of requests, the `Origin` header must match the `Host` header, otherwise the request will fail with a `403` status code, and the message `CSRF verification failed.`
-
-This option allows to declare a list of trusted origins that will be accepted even if the headers do not match. This can be the case when using a reverse proxy that rewrites the `Host` header, such as Nginx.
-
-For example, to allow requests to https://linkding.mydomain.com, configure the setting to `https://linkding.mydomain.com`.
-Note that the setting **must** include the correct protocol (`https` or `http`), and **must not** include the application / context path.
-Multiple origins can be specified by separating them with a comma (`,`).
-
-This setting is adopted from the Django framework used by linkding, more information on the setting is available in the [Django documentation](https://docs.djangoproject.com/en/4.0/ref/settings/#std-setting-CSRF_TRUSTED_ORIGINS).
 
 ### `LD_USE_X_FORWARDED_HOST`
 

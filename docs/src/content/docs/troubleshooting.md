@@ -9,7 +9,8 @@ This can be the case when using a reverse proxy that rewrites the `Host` header,
 Since linkding version 1.15, the application includes a CSRF check that verifies that the `Origin` request header matches the `Host` header.
 If the `Host` header is modified by the reverse proxy then this check fails.
 
-To fix this, check the [reverse proxy setup documentation](/installation#reverse-proxy-setup) on how to configure header forwarding for your proxy server, or alternatively configure the  [`LD_CSRF_TRUSTED_ORIGINS` option](/options#ld_csrf_trusted_origins) to the URL from which you are accessing your linkding instance.
+To fix this, check the [reverse proxy setup documentation](/installation#reverse-proxy-setup) on how to configure header forwarding for your proxy server,
+double check your `LD_APP_URL` setting matches the url linkding is accessed from.
 
 ## API clients fail to authenticate when using an authentication proxy
 
