@@ -30,8 +30,8 @@ FROM build-deps AS compile-icu
 # Since this is only needed for downloading the header files this probably
 # doesn't need to be up-to-date, assuming the SQLite APIs used by the ICU
 # extension do not change
-ARG SQLITE_RELEASE_YEAR=2023
-ARG SQLITE_RELEASE=3430000
+ARG SQLITE_RELEASE_YEAR=2026
+ARG SQLITE_RELEASE=3540100
 
 # Compile the ICU extension needed for case-insensitive search and ordering
 # with SQLite. This does:
