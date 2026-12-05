@@ -569,3 +569,14 @@ class GlobalSettings(models.Model):
         if not self.pk and GlobalSettings.objects.exists():
             raise Exception("There is already one instance of GlobalSettings")
         return super().save(*args, **kwargs)
+
+
+class ReadeckIntegration(models.Model):
+    owner = models.ForeignKey(
+        User, related_name="readeck_integrations", on_delete=models.CASCADE
+    )
+    name = models.CharField(blank=False)
+    created = models.DateTimeField(auto_now_add=True)
+    url = models.URLField(blank=False)
+    auth_token = models.CharField(blank=False)
+    tag_filter = models.CharField(blank=True)
