@@ -1,9 +1,7 @@
 import datetime
 import email
-import unittest
 import urllib.parse
 
-from django.conf import settings
 from django.test import TestCase
 from django.urls import reverse
 
