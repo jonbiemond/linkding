@@ -1,0 +1,26 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+      - id: ruff-format
+
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    rev: v1.2.0
+    hooks:
+      - id: ty
+
+  - repo: local
+    hooks:
+      - id: uv-lock-check
+        name: uv lock --check
+        entry: uv lock --check
+        language: system
+        files: '^(pyproject.toml|uv.lock)$'
+        pass_filenames: false
+
+  - repo: https://github.com/djlint/djLint
+    rev: v1.54.5
+    hooks:
+      - id: djlint-reformat-django
+        name: djlint format html
