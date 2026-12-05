@@ -24,17 +24,22 @@ dev = [
     "coverage>=7.13.1",
     "cryptography>=50.0.0",
     "django-debug-toolbar>=6.1.0",
+    "django-stubs>=6.1.3",
     "djlint>=1.36.4",
     "playwright>=1.62.0",
     "pytest>=9.0.3",
     "pytest-django>=4.11.1",
     "pytest-xdist>=3.8.0",
     "ruff>=0.14.10",
+    "ty>=1.2.0",
 ]
 
 [tool.uv]
 # Prefer system Python for now, less complications when copying the venv in the Docker build
 python-preference = "system"
+
+[tool.ty]
+baseline = "ty-baseline.json"
 
 [tool.djlint]
 custom_html="ld-\\w+,ld-\\w+-\\w+"
