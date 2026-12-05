@@ -383,3 +383,11 @@ class GlobalSettingsForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["guest_profile_user"].empty_label = "Standard profile"
+
+
+class NewReadeckIntegrationForm(forms.Form):
+    """Simply handles the URL.
+
+    from the user so it can be passed to the OAuth flow."""
+
+    url = forms.URLField(required=True)

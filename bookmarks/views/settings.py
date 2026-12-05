@@ -13,7 +13,11 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
-from bookmarks.forms import GlobalSettingsForm, UserProfileForm
+from bookmarks.forms import (
+    GlobalSettingsForm,
+    NewReadeckIntegrationForm,
+    UserProfileForm,
+)
 from bookmarks.models import (
     ApiToken,
     Bookmark,
@@ -195,6 +199,7 @@ def integrations(request):
             "unread_feed_url": unread_feed_url,
             "shared_feed_url": shared_feed_url,
             "public_shared_feed_url": public_shared_feed_url,
+            "readeck_form": NewReadeckIntegrationForm(),
         },
     )
 
