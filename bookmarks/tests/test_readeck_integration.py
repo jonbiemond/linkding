@@ -12,7 +12,11 @@ from requests.exceptions import HTTPError
 
 from bookmarks.forms import NewReadeckIntegrationForm
 from bookmarks.models import ReadeckIntegration
-from bookmarks.services.readeck_oauth import request_client_id
+from bookmarks.services.readeck_oauth import (
+    pkce_code_challenge,
+    pkce_code_verifier,
+    request_client_id,
+)
 from bookmarks.tests.helpers import BookmarkFactoryMixin
 from bookmarks.utils import app_version
 
@@ -158,3 +162,16 @@ class ServicesTestCase(SimpleTestCase):
         ):
             request_client_id("https://readeck.example.com")
         self.assertEqual(e.exception.response.json(), mock_payload)
+
+    def test_generate_code_verifier(self):
+        length = 64
+        verifier1 = pkce_code_verifier()
+        verifier2 = pkce_code_verifier()
+        assert len(verifier1) == length
+        assert len(verifier2) == length
+        assert verifier1 != verifier2
+
+    def test_get_code_challenge(self):
+        abc = "abcdefghijklmnopqrstuvwxyz"
+        challenge = pkce_code_challenge(abc + abc.upper())
+        assert challenge == "OWQpS2ZGE3mNGkd-uK0CEYtI0MVzjEJ2EyAvLtEjtfE"

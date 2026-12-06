@@ -7,7 +7,10 @@
 5. Use the authorization code to request an access token from the oauth api.
 """
 
+import base64
+import hashlib
 import logging
+import secrets
 import uuid
 from http import HTTPStatus
 from urllib.parse import urljoin
@@ -51,3 +54,15 @@ def request_client_id(url: str) -> str:
         client_id = response.json()["client_id"]
 
     return client_id
+
+
+def pkce_code_verifier() -> str:
+    """PKCE code verifier."""
+    return secrets.token_urlsafe(96)[:64]
+
+
+def pkce_code_challenge(code_verifier) -> str:
+    """PKCE code challenge for the given verifier."""
+    hashed = hashlib.sha256(code_verifier.encode("ascii")).digest()
+    encoded = base64.urlsafe_b64encode(hashed)
+    return encoded.decode("ascii")[:-1]
