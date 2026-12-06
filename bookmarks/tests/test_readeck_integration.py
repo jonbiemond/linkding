@@ -3,7 +3,7 @@
 from http import HTTPStatus
 from unittest import mock
 from unittest.mock import MagicMock
-from urllib.parse import urljoin
+from urllib.parse import parse_qs, quote, urljoin, urlsplit
 
 from django.conf import settings
 from django.test import SimpleTestCase, TestCase
@@ -175,3 +175,51 @@ class ServicesTestCase(SimpleTestCase):
         abc = "abcdefghijklmnopqrstuvwxyz"
         challenge = pkce_code_challenge(abc + abc.upper())
         assert challenge == "OWQpS2ZGE3mNGkd-uK0CEYtI0MVzjEJ2EyAvLtEjtfE"
+
+
+class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
+    """The view handles requesting a new Readeck auth token and saving."""
+
+    def setUp(self):
+        user = self.get_or_create_test_user()
+        self.client.force_login(user)
+
+    def test_request_with_url_query_param_redirects_to_auth_url(self):
+        """The request is redirected to the auth url with the expected params."""
+        readeck_url = "https://readeck.example.com"
+        client_id = "abc123"
+        expected_params = {
+            "client_id": client_id,
+            "redirect_uri": urljoin(
+                settings.APP_URL,
+                reverse("linkding:settings.integrations.create_readeck_integration"),
+            ),
+            "scope": "bookmarks:write",
+            "code_challenge_method": "S256",
+            "state": "authorizing",
+        }
+        with mock.patch(
+            "bookmarks.views.settings.request_client_id",
+            MagicMock(return_value=client_id),
+        ):
+            response = self.client.get(
+                reverse(
+                    "linkding:settings.integrations.create_readeck_integration",
+                ),
+                data={"url": quote(readeck_url)},
+            )
+
+        # the view redirects to the readeck auth url
+        self.assertEqual(response.status_code, HTTPStatus.FOUND)
+        split_url = urlsplit(response.url)  # ty: ignore[missing-attribute]
+        self.assertEqual(split_url.path, "/authorize")
+
+        # the expected params are included in the url query string
+        params = parse_qs(split_url.query)
+        for key, expected_value in expected_params.items():
+            self.assertEqual(params[key], [expected_value])
+        self.assertEqual(len(params["code_challenge"]), 1)
+
+        # the code verifier is saved to the session for later
+        session = self.client.session
+        self.assertTrue("readeck_oauth_code_verifier" in session)

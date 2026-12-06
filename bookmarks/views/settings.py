@@ -1,6 +1,7 @@
 import logging
 import time
 from functools import lru_cache
+from urllib.parse import unquote, urlencode, urljoin
 
 import requests  # noqa: TID251 - fetches the fixed GitHub releases URL, not user URLs
 from django.conf import settings as django_settings
@@ -9,7 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import prefetch_related_objects
 from django.http import HttpResponse, HttpResponseRedirect
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
@@ -25,6 +26,11 @@ from bookmarks.models import (
     GlobalSettings,
 )
 from bookmarks.services import exporter, importer, tasks
+from bookmarks.services.readeck_oauth import (
+    pkce_code_challenge,
+    pkce_code_verifier,
+    request_client_id,
+)
 from bookmarks.type_defs import HttpRequest
 from bookmarks.utils import app_version
 from bookmarks.views import access
@@ -314,4 +320,33 @@ def _find_message_with_tag(messages, tag):
 
 @login_required
 def create_readeck_integration(request: HttpRequest):
+    """Handle the Readeck OAuth flow and creating a new integration."""
+
+    if request.GET and "url" in request.GET:
+        # redirect the user to the Readeck instance with the necessary params
+        url = unquote(request.GET["url"])
+        client_id = request_client_id(url)
+
+        # generate and store code_verifier to be sent with token request
+        code_verifier = pkce_code_verifier()
+        request.session["readeck_oauth_code_verifier"] = code_verifier
+        code_challenge = pkce_code_challenge(code_verifier)
+
+        # Readeck authorization required parameters
+        # https://readeck.jonathanbiemond.com/docs/api#overview--oauth-authorization-code-flow
+        params = {
+            "client_id": client_id,
+            "redirect_uri": urljoin(
+                django_settings.APP_URL,
+                reverse("linkding:settings.integrations.create_readeck_integration"),
+            ),
+            "scope": "bookmarks:write",
+            "code_challenge": code_challenge,
+            "code_challenge_method": "S256",
+            "state": "authorizing",
+        }
+        query_string = urlencode(params)
+        path = f"/authorize?{query_string}"
+        return redirect(urljoin(url, path))
+
     return HttpResponse()
