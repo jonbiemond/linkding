@@ -310,3 +310,8 @@ def _find_message_with_tag(messages, tag):
     for message in messages:
         if message.extra_tags == tag:
             return message
+
+
+@login_required
+def create_readeck_integration(request: HttpRequest):
+    return HttpResponse()

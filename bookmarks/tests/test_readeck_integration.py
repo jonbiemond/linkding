@@ -1,10 +1,20 @@
 """Test the feature to forward bookmarks to a Readeck service."""
 
+from http import HTTPStatus
+from unittest import mock
+from unittest.mock import MagicMock
+from urllib.parse import urljoin
+
+from django.conf import settings
 from django.test import SimpleTestCase, TestCase
+from django.urls import reverse
+from requests.exceptions import HTTPError
 
 from bookmarks.forms import NewReadeckIntegrationForm
 from bookmarks.models import ReadeckIntegration
+from bookmarks.services.readeck_oauth import request_client_id
 from bookmarks.tests.helpers import BookmarkFactoryMixin
+from bookmarks.utils import app_version
 
 
 class ModelTestCase(TestCase, BookmarkFactoryMixin):
@@ -44,3 +54,107 @@ class NewFormTestCase(SimpleTestCase):
         form = NewReadeckIntegrationForm(data={"url": "https://readeck.example.com"})
         self.assertTrue(form.is_valid())
         self.assertEqual(form.cleaned_data["url"], "https://readeck.example.com")
+
+
+class ServicesTestCase(SimpleTestCase):
+    """Services handle the Readeck OAuth client authorization flow."""
+
+    def test_client_id_request_payload(self):
+        """The request uses the expected endpoint and payload."""
+        url = "https://readeck.example.com"
+        expected_endpoint = urljoin(url, "/api/oauth/client")
+        expected_payload = {
+            "client_name": "linkding",
+            "client_uri": settings.APP_URL,
+            "software_version": app_version,
+            "redirect_uris": [
+                urljoin(
+                    settings.APP_URL,
+                    reverse(
+                        "linkding:settings.integrations.create_readeck_integration"
+                    ),
+                )
+            ],
+        }
+        mock_request = MagicMock()
+        with mock.patch("bookmarks.services.http_client.request", mock_request):
+            request_client_id(url)
+        self.assertTrue(mock_request.called)
+        args = mock_request.call_args
+        self.assertEqual(args.args[0], "POST")
+        self.assertEqual(args.args[1], expected_endpoint)
+        self.assertTrue("params" in args.kwargs)
+        payload = args.kwargs["params"]
+        for key, expected_value in expected_payload.items():
+            self.assertEqual(payload[key], expected_value)
+
+    def mock_request_response(self, json_data, status_code):
+        """Mock a requests request to return a response with the given data and status."""
+        mock_request = MagicMock()
+        # return response via context manager
+        mock_response = mock_request.return_value.__enter__.return_value
+        mock_response.json_data = json_data
+        mock_response.status_code = status_code
+        mock_response.json.return_value = json_data
+        return mock_request
+
+    def test_client_id_request_returns_client_id(self):
+        """The client id is read from the response and returned."""
+        expected_client_id = "12345"
+        client_uri = "http://localhost:8000"
+        mock_payload = {
+            "client_id": expected_client_id,
+            "client_name": "linkding",
+            "client_uri": client_uri,
+            "logo_uri": "",
+            "redirect_uris": [
+                urljoin(
+                    client_uri,
+                    reverse(
+                        "linkding:settings.integrations.create_readeck_integration"
+                    ),
+                )
+            ],
+            "software_id": "54321",
+            "software_version": "1.0.0",
+            "token_endpoint_auth_method": "",
+            "grant_types": "authorization_code",
+            "response_types": "code",
+        }
+        mock_request = self.mock_request_response(mock_payload, HTTPStatus.OK)
+        with mock.patch(
+            "bookmarks.services.http_client.request",
+            mock_request,
+        ):
+            client_id = request_client_id("https://readeck.example.com")
+        self.assertEqual(client_id, expected_client_id)
+
+    def test_client_id_request_raises_exception_on_missing_data(self):
+        """A KeyError is raised if the client id is missing from the response."""
+        mock_payload = {}
+        mock_request = self.mock_request_response(mock_payload, HTTPStatus.OK)
+        with (
+            mock.patch(
+                "bookmarks.services.http_client.request",
+                mock_request,
+            ),
+            self.assertRaises(KeyError),
+        ):
+            request_client_id("https://readeck.example.com")
+
+    def test_client_id_request_raises_exception_for_bad_request(self):
+        """The bad request response is raised as an exception."""
+        mock_payload = {
+            "error": "invalid_client",
+            "error_description": "Missing client name.",
+        }
+        mock_request = self.mock_request_response(mock_payload, HTTPStatus.BAD_REQUEST)
+        with (
+            mock.patch(
+                "bookmarks.services.http_client.request",
+                mock_request,
+            ),
+            self.assertRaises(HTTPError) as e,
+        ):
+            request_client_id("https://readeck.example.com")
+        self.assertEqual(e.exception.response.json(), mock_payload)

@@ -86,6 +86,11 @@ urlpatterns = [
     ),
     path("settings/import", settings_views.bookmark_import, name="settings.import"),
     path("settings/export", settings_views.bookmark_export, name="settings.export"),
+    path(
+        "settings/integrations/create-readeck-integration",
+        settings_views.create_readeck_integration,
+        name="settings.integrations.create_readeck_integration",
+    ),
     # Toasts
     path("toasts/acknowledge", toasts_views.acknowledge, name="toasts.acknowledge"),
     # API
