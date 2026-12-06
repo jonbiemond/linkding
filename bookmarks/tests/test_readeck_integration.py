@@ -223,3 +223,27 @@ class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
         # the code verifier is saved to the session for later
         session = self.client.session
         self.assertTrue("readeck_oauth_code_verifier" in session)
+
+    def test_handles_client_id_request_bad(self):
+        """The response includes the error messages if the client id request is bad."""
+        readeck_url = "https://readeck.example.com"
+        response = MagicMock()
+        response.json = lambda: {
+            "error": "invalid_client",
+            "error_description": "Please send a valid client.",
+        }
+        error = HTTPError(response=response)
+        with mock.patch(
+            "bookmarks.views.settings.request_client_id",
+            MagicMock(side_effect=error),
+        ):
+            response = self.client.get(
+                reverse(
+                    "linkding:settings.integrations.create_readeck_integration",
+                ),
+                data={"url": quote(readeck_url)},
+            )
+
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertContains(response, "invalid_client")
+        self.assertContains(response, "Please send a valid client.")

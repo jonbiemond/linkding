@@ -26,6 +26,7 @@ from bookmarks.models import (
     GlobalSettings,
 )
 from bookmarks.services import exporter, importer, tasks
+from bookmarks.services.http_client import HTTPError
 from bookmarks.services.readeck_oauth import (
     pkce_code_challenge,
     pkce_code_verifier,
@@ -325,7 +326,11 @@ def create_readeck_integration(request: HttpRequest):
     if request.GET and "url" in request.GET:
         # redirect the user to the Readeck instance with the necessary params
         url = unquote(request.GET["url"])
-        client_id = request_client_id(url)
+        try:
+            client_id = request_client_id(url)
+        except HTTPError as e:
+            context = e.response.json()
+            return render(request, "settings/create_readeck_integration.html", context)
 
         # generate and store code_verifier to be sent with token request
         code_verifier = pkce_code_verifier()
