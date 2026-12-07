@@ -305,6 +305,7 @@ class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
             response = self.client.get(self.view_url, data={"url": quote(readeck_url)})
 
         self.assertEqual(response.status_code, HTTPStatus.FOUND)
+        self.assertEqual(self.client.session["readeck_url"], readeck_url)
         self.assertIsNotNone(self.client.session["readeck_oauth_code_verifier"])
 
     def test_handles_client_id_request_bad(self):

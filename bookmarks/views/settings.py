@@ -340,7 +340,8 @@ def create_readeck_integration(request: HttpRequest):
             return render(request, template_name, context)
 
         path, code_verifier = readeck_authorization_path(client_id)
-        # code_verifier must be sent with the token request in a future step
+        # save the url and code_verifier for the token request step
+        request.session["readeck_url"] = url
         request.session["readeck_oauth_code_verifier"] = code_verifier
         return redirect(urljoin(url, path))
 
