@@ -29,6 +29,7 @@ from bookmarks.services import exporter, importer, tasks
 from bookmarks.services.http_client import HTTPError
 from bookmarks.services.readeck_oauth import (
     readeck_authorization_path,
+    request_access_token,
     request_client_id,
 )
 from bookmarks.type_defs import HttpRequest
@@ -350,6 +351,11 @@ def create_readeck_integration(request: HttpRequest):
         if "error" in request.GET:
             return render(request, template_name, request.GET)
 
-        return HttpResponse()
+        code = request.GET["code"]
+        url = request.session["readeck_url"]
+        code_verifier = request.session["readeck_oauth_code_verifier"]
+        token = request_access_token(url, code, code_verifier)
+
+        return HttpResponse(token)
 
     return HttpResponseBadRequest()

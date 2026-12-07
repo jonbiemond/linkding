@@ -273,16 +273,22 @@ class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
         user = self.get_or_create_test_user()
         self.client.force_login(user)
 
+    @property
+    def view_url(self):
+        return reverse(
+            "linkding:settings.integrations.create_readeck_integration",
+        )
+
     def patch_request_client_id(self, mock_request_client_id=None):
         mock_request_client_id = mock_request_client_id or MagicMock()
         return mock.patch(
             "bookmarks.views.settings.request_client_id", mock_request_client_id
         )
 
-    @property
-    def view_url(self):
-        return reverse(
-            "linkding:settings.integrations.create_readeck_integration",
+    def patch_request_access_token(self, mock_request_access_token=None):
+        mock_request_access_token = mock_request_access_token or MagicMock()
+        return mock.patch(
+            "bookmarks.views.settings.request_access_token", mock_request_access_token
         )
 
     @override_settings(APP_URL="http://localhost:8000")
@@ -324,12 +330,6 @@ class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
         self.assertContains(response, "invalid_client")
         self.assertContains(response, "Please send a valid client.")
 
-    def test_get_request_authorization_success(self):
-        """The response is okay."""
-        readeck_params = {"code": "123abc", "state": "authorizing"}
-        response = self.client.get(self.view_url, data=readeck_params)
-        self.assertEqual(response.status_code, HTTPStatus.OK)
-
     def test_get_request_authorization_error(self):
         """The response is okay, and the errors are displayed."""
         readeck_params = {
@@ -341,3 +341,22 @@ class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
         self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertContains(response, readeck_params["error"])
         self.assertContains(response, readeck_params["error_description"])
+
+    def test_request_access_token_arguments(self):
+        """The request_access_token arguments are as expected."""
+        readeck_url = "https://readeck.example.com"
+        readeck_params = {"code": "123abc", "state": "authorizing"}
+        code_verifier = "abc123"
+        session = self.client.session
+        session["readeck_oauth_code_verifier"] = code_verifier
+        session["readeck_url"] = readeck_url
+        session.save()
+        mock_request_access_token = MagicMock(return_value="api-token")
+        with self.patch_request_access_token(mock_request_access_token):
+            self.client.get(self.view_url, data=readeck_params)
+
+        self.assertTrue(mock_request_access_token.called)
+        args = mock_request_access_token.call_args.args
+        self.assertEqual(args[0], readeck_url)
+        self.assertEqual(args[1], readeck_params["code"])
+        self.assertEqual(args[2], code_verifier)
