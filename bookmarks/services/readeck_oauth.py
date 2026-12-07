@@ -34,7 +34,9 @@ def request_access_token(url: str, authorization_code: str, code_verifier: str):
         "code_verifier": code_verifier,
     }
     with post(url=endpoint, params=payload) as response:
-        response.json()
+        access_token = response.json()["access_token"]
+
+    return access_token
 
 
 def readeck_authorization_path(client_id: str) -> tuple[str, str]:

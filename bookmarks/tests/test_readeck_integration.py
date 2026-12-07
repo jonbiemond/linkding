@@ -226,6 +226,25 @@ class ServicesTestCase(SimpleTestCase):
         for key, expected_value in expected_payload.items():
             self.assertEqual(payload[key], expected_value)
 
+    def test_token_request_returns_access_token(self):
+        """The access token is read from the response and returned."""
+        expected_access_token = "12345"
+        mock_payload = {
+            "id": "abcde",
+            "access_token": expected_access_token,
+            "token_type": "Bearer",
+            "scope": "bookmarks:write",
+        }
+        mock_request = self.mock_request_response(mock_payload, HTTPStatus.OK)
+        with mock.patch(
+            "bookmarks.services.http_client.request",
+            mock_request,
+        ):
+            access_token = request_access_token(
+                "https://readeck.example.com", "auth-code", "code-verifier"
+            )
+        self.assertEqual(access_token, expected_access_token)
+
 
 @override_settings(APP_URL="https://localhost:8000")
 class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
