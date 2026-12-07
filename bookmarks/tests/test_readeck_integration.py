@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 from urllib.parse import parse_qs, quote, urljoin, urlsplit
 
 from django.conf import settings
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from requests.exceptions import HTTPError
 
@@ -177,12 +177,31 @@ class ServicesTestCase(SimpleTestCase):
         assert challenge == "OWQpS2ZGE3mNGkd-uK0CEYtI0MVzjEJ2EyAvLtEjtfE"
 
 
+@override_settings(APP_URL="https://localhost:8000")
 class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
     """The view handles requesting a new Readeck auth token and saving."""
 
     def setUp(self):
         user = self.get_or_create_test_user()
         self.client.force_login(user)
+
+    @override_settings(APP_URL="http://localhost:8000")
+    def test_client_scheme_must_be_https(self):
+        """The response is okay and displays an error message if linkding not https."""
+        readeck_url = "https://readeck.example.com"
+        with mock.patch("bookmarks.views.settings.request_client_id", MagicMock()):
+            response = self.client.get(
+                reverse(
+                    "linkding:settings.integrations.create_readeck_integration",
+                ),
+                data={"url": quote(readeck_url)},
+            )
+
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertContains(response, "Invalid client")
+        self.assertContains(
+            response, "Linkding must be served over HTTPS to authorize with Readeck."
+        )
 
     def test_request_with_url_query_param_redirects_to_auth_url(self):
         """The request is redirected to the auth url with the expected params."""

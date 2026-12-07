@@ -1,7 +1,7 @@
 import logging
 import time
 from functools import lru_cache
-from urllib.parse import unquote, urlencode, urljoin
+from urllib.parse import unquote, urlencode, urljoin, urlsplit
 
 import requests  # noqa: TID251 - fetches the fixed GitHub releases URL, not user URLs
 from django.conf import settings as django_settings
@@ -324,6 +324,13 @@ def create_readeck_integration(request: HttpRequest):
     """Handle the Readeck OAuth flow and creating a new integration."""
 
     if request.GET and "url" in request.GET:
+        if urlsplit(django_settings.APP_URL).scheme != "https":
+            context = {
+                "error": "Invalid client",
+                "error_description": "Linkding must be served over HTTPS to authorize with Readeck.",
+            }
+            return render(request, "settings/create_readeck_integration.html", context)
+
         # redirect the user to the Readeck instance with the necessary params
         url = unquote(request.GET["url"])
         try:
