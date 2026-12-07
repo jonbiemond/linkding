@@ -24,6 +24,19 @@ from bookmarks.utils import app_version
 logger = logging.getLogger(__name__)
 
 
+def request_access_token(url: str, authorization_code: str, code_verifier: str):
+    """Request an access token from the Readeck instance."""
+    api_path = "api/oauth/token"
+    endpoint = urljoin(url, api_path)
+    payload = {
+        "grant_type": "authorization_code",
+        "code": authorization_code,
+        "code_verifier": code_verifier,
+    }
+    with post(url=endpoint, params=payload) as response:
+        response.json()
+
+
 def readeck_authorization_path(client_id: str) -> tuple[str, str]:
     """Build the authorization url path and save the code verifier to the session."""
     code_verifier = pkce_code_verifier()

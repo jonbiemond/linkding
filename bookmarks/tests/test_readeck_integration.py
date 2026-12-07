@@ -16,6 +16,7 @@ from bookmarks.services.readeck_oauth import (
     pkce_code_challenge,
     pkce_code_verifier,
     readeck_authorization_path,
+    request_access_token,
     request_client_id,
 )
 from bookmarks.tests.helpers import BookmarkFactoryMixin
@@ -201,6 +202,29 @@ class ServicesTestCase(SimpleTestCase):
         self.assertEqual(len(params["code_challenge"]), 1)
 
         self.assertTrue(len(code_verifier), 64)
+
+    def test_token_request_payload(self):
+        """The request uses the expected endpoint and payload."""
+        url = "https://readeck.example.com"
+        expected_endpoint = urljoin(url, "/api/oauth/token")
+        authorization_code = "123abc"
+        code_verifier = "abcdef"
+        expected_payload = {
+            "grant_type": "authorization_code",
+            "code": authorization_code,
+            "code_verifier": code_verifier,
+        }
+        mock_request = MagicMock()
+        with mock.patch("bookmarks.services.http_client.request", mock_request):
+            request_access_token(url, authorization_code, code_verifier)
+        self.assertTrue(mock_request.called)
+        args = mock_request.call_args
+        self.assertEqual(args.args[0], "POST")
+        self.assertEqual(args.args[1], expected_endpoint)
+        self.assertTrue("params" in args.kwargs)
+        payload = args.kwargs["params"]
+        for key, expected_value in expected_payload.items():
+            self.assertEqual(payload[key], expected_value)
 
 
 @override_settings(APP_URL="https://localhost:8000")
