@@ -260,3 +260,21 @@ class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
         self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertContains(response, "invalid_client")
         self.assertContains(response, "Please send a valid client.")
+
+    def test_get_request_authorization_success(self):
+        """The response is okay."""
+        readeck_params = {"code": "123abc", "state": "authorizing"}
+        response = self.client.get(self.view_url, data=readeck_params)
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+
+    def test_get_request_authorization_error(self):
+        """The response is okay, and the errors are displayed."""
+        readeck_params = {
+            "error": "access_denied",
+            "error_description": "You shall not pass!",
+            "state": "authorizing",
+        }
+        response = self.client.get(self.view_url, data=readeck_params)
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertContains(response, readeck_params["error"])
+        self.assertContains(response, readeck_params["error_description"])

@@ -9,7 +9,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import prefetch_related_objects
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -321,26 +321,34 @@ def _find_message_with_tag(messages, tag):
 @login_required
 def create_readeck_integration(request: HttpRequest):
     """Handle the Readeck OAuth flow and creating a new integration."""
+    template_name = "settings/create_readeck_integration.html"
 
+    # redirect the user to the Readeck authorization url
     if request.GET and "url" in request.GET:
         if urlsplit(django_settings.APP_URL).scheme != "https":
             context = {
                 "error": "Invalid client",
                 "error_description": "Linkding must be served over HTTPS to authorize with Readeck.",
             }
-            return render(request, "settings/create_readeck_integration.html", context)
+            return render(request, template_name, context)
 
-        # redirect the user to the Readeck authorization url
         url = unquote(request.GET["url"])
         try:
             client_id = request_client_id(url)
         except HTTPError as e:
             context = e.response.json()
-            return render(request, "settings/create_readeck_integration.html", context)
+            return render(request, template_name, context)
 
         path, code_verifier = readeck_authorization_path(client_id)
         # code_verifier must be sent with the token request in a future step
         request.session["readeck_oauth_code_verifier"] = code_verifier
         return redirect(urljoin(url, path))
 
-    return HttpResponse()
+    # after authorization Readeck redirects user back here
+    if request.GET and "state" in request.GET:
+        if "error" in request.GET:
+            return render(request, template_name, request.GET)
+
+        return HttpResponse()
+
+    return HttpResponseBadRequest()
