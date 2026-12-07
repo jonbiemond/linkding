@@ -245,6 +245,25 @@ class ServicesTestCase(SimpleTestCase):
             )
         self.assertEqual(access_token, expected_access_token)
 
+    def test_token_request_raises_exception_for_bad_request(self):
+        """The bad request response is raised as an exception."""
+        mock_payload = {
+            "error": "expired_token",
+            "error_description": "Request a new one.",
+        }
+        mock_request = self.mock_request_response(mock_payload, HTTPStatus.BAD_REQUEST)
+        with (
+            mock.patch(
+                "bookmarks.services.http_client.request",
+                mock_request,
+            ),
+            self.assertRaises(HTTPError) as e,
+        ):
+            request_access_token(
+                "https://readeck.example.com", "auth-code", "code-verifier"
+            )
+        self.assertEqual(e.exception.response.json(), mock_payload)
+
 
 @override_settings(APP_URL="https://localhost:8000")
 class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
