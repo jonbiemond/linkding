@@ -13,7 +13,7 @@ import logging
 import secrets
 import uuid
 from http import HTTPStatus
-from urllib.parse import urljoin
+from urllib.parse import urlencode, urljoin
 
 from django.conf import settings
 from django.urls import reverse
@@ -22,6 +22,28 @@ from bookmarks.services.http_client import HTTPError, post
 from bookmarks.utils import app_version
 
 logger = logging.getLogger(__name__)
+
+
+def readeck_authorization_path(client_id: str) -> tuple[str, str]:
+    """Build the authorization url path and save the code verifier to the session."""
+    code_verifier = pkce_code_verifier()
+    code_challenge = pkce_code_challenge(code_verifier)
+
+    # Readeck authorization required parameters
+    # https://readeck.jonathanbiemond.com/docs/api#overview--oauth-authorization-code-flow
+    params = {
+        "client_id": client_id,
+        "redirect_uri": urljoin(
+            settings.APP_URL,
+            reverse("linkding:settings.integrations.create_readeck_integration"),
+        ),
+        "scope": "bookmarks:write",
+        "code_challenge": code_challenge,
+        "code_challenge_method": "S256",
+        "state": "authorizing",
+    }
+    query_string = urlencode(params)
+    return f"/authorize?{query_string}", code_verifier
 
 
 def request_client_id(url: str) -> str:

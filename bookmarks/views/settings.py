@@ -1,7 +1,7 @@
 import logging
 import time
 from functools import lru_cache
-from urllib.parse import unquote, urlencode, urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 
 import requests  # noqa: TID251 - fetches the fixed GitHub releases URL, not user URLs
 from django.conf import settings as django_settings
@@ -28,8 +28,7 @@ from bookmarks.models import (
 from bookmarks.services import exporter, importer, tasks
 from bookmarks.services.http_client import HTTPError
 from bookmarks.services.readeck_oauth import (
-    pkce_code_challenge,
-    pkce_code_verifier,
+    readeck_authorization_path,
     request_client_id,
 )
 from bookmarks.type_defs import HttpRequest
@@ -331,7 +330,7 @@ def create_readeck_integration(request: HttpRequest):
             }
             return render(request, "settings/create_readeck_integration.html", context)
 
-        # redirect the user to the Readeck instance with the necessary params
+        # redirect the user to the Readeck authorization url
         url = unquote(request.GET["url"])
         try:
             client_id = request_client_id(url)
@@ -339,26 +338,9 @@ def create_readeck_integration(request: HttpRequest):
             context = e.response.json()
             return render(request, "settings/create_readeck_integration.html", context)
 
-        # generate and store code_verifier to be sent with token request
-        code_verifier = pkce_code_verifier()
+        path, code_verifier = readeck_authorization_path(client_id)
+        # code_verifier must be sent with the token request in a future step
         request.session["readeck_oauth_code_verifier"] = code_verifier
-        code_challenge = pkce_code_challenge(code_verifier)
-
-        # Readeck authorization required parameters
-        # https://readeck.jonathanbiemond.com/docs/api#overview--oauth-authorization-code-flow
-        params = {
-            "client_id": client_id,
-            "redirect_uri": urljoin(
-                django_settings.APP_URL,
-                reverse("linkding:settings.integrations.create_readeck_integration"),
-            ),
-            "scope": "bookmarks:write",
-            "code_challenge": code_challenge,
-            "code_challenge_method": "S256",
-            "state": "authorizing",
-        }
-        query_string = urlencode(params)
-        path = f"/authorize?{query_string}"
         return redirect(urljoin(url, path))
 
     return HttpResponse()

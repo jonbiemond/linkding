@@ -15,6 +15,7 @@ from bookmarks.models import ReadeckIntegration
 from bookmarks.services.readeck_oauth import (
     pkce_code_challenge,
     pkce_code_verifier,
+    readeck_authorization_path,
     request_client_id,
 )
 from bookmarks.tests.helpers import BookmarkFactoryMixin
@@ -176,36 +177,8 @@ class ServicesTestCase(SimpleTestCase):
         challenge = pkce_code_challenge(abc + abc.upper())
         assert challenge == "OWQpS2ZGE3mNGkd-uK0CEYtI0MVzjEJ2EyAvLtEjtfE"
 
-
-@override_settings(APP_URL="https://localhost:8000")
-class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
-    """The view handles requesting a new Readeck auth token and saving."""
-
-    def setUp(self):
-        user = self.get_or_create_test_user()
-        self.client.force_login(user)
-
-    @override_settings(APP_URL="http://localhost:8000")
-    def test_client_scheme_must_be_https(self):
-        """The response is okay and displays an error message if linkding not https."""
-        readeck_url = "https://readeck.example.com"
-        with mock.patch("bookmarks.views.settings.request_client_id", MagicMock()):
-            response = self.client.get(
-                reverse(
-                    "linkding:settings.integrations.create_readeck_integration",
-                ),
-                data={"url": quote(readeck_url)},
-            )
-
-        self.assertEqual(response.status_code, HTTPStatus.OK)
-        self.assertContains(response, "Invalid client")
-        self.assertContains(
-            response, "Linkding must be served over HTTPS to authorize with Readeck."
-        )
-
-    def test_request_with_url_query_param_redirects_to_auth_url(self):
+    def test_readeck_authorization_path_has_expected_params(self):
         """The request is redirected to the auth url with the expected params."""
-        readeck_url = "https://readeck.example.com"
         client_id = "abc123"
         expected_params = {
             "client_id": client_id,
@@ -217,31 +190,60 @@ class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
             "code_challenge_method": "S256",
             "state": "authorizing",
         }
-        with mock.patch(
-            "bookmarks.views.settings.request_client_id",
-            MagicMock(return_value=client_id),
-        ):
-            response = self.client.get(
-                reverse(
-                    "linkding:settings.integrations.create_readeck_integration",
-                ),
-                data={"url": quote(readeck_url)},
-            )
+        path, code_verifier = readeck_authorization_path(client_id)
 
-        # the view redirects to the readeck auth url
-        self.assertEqual(response.status_code, HTTPStatus.FOUND)
-        split_url = urlsplit(response.url)  # ty: ignore[missing-attribute]
+        split_url = urlsplit(path)
         self.assertEqual(split_url.path, "/authorize")
 
-        # the expected params are included in the url query string
         params = parse_qs(split_url.query)
         for key, expected_value in expected_params.items():
             self.assertEqual(params[key], [expected_value])
         self.assertEqual(len(params["code_challenge"]), 1)
 
-        # the code verifier is saved to the session for later
-        session = self.client.session
-        self.assertTrue("readeck_oauth_code_verifier" in session)
+        self.assertTrue(len(code_verifier), 64)
+
+
+@override_settings(APP_URL="https://localhost:8000")
+class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
+    """The view handles requesting a new Readeck auth token and saving."""
+
+    def setUp(self):
+        user = self.get_or_create_test_user()
+        self.client.force_login(user)
+
+    def patch_request_client_id(self, mock_request_client_id=None):
+        mock_request_client_id = mock_request_client_id or MagicMock()
+        return mock.patch(
+            "bookmarks.views.settings.request_client_id", mock_request_client_id
+        )
+
+    @property
+    def view_url(self):
+        return reverse(
+            "linkding:settings.integrations.create_readeck_integration",
+        )
+
+    @override_settings(APP_URL="http://localhost:8000")
+    def test_client_scheme_must_be_https(self):
+        """The response is okay and displays an error message if linkding not https."""
+        readeck_url = "https://readeck.example.com"
+        with self.patch_request_client_id():
+            response = self.client.get(self.view_url, data={"url": quote(readeck_url)})
+
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertContains(response, "Invalid client")
+        self.assertContains(
+            response, "Linkding must be served over HTTPS to authorize with Readeck."
+        )
+
+    def test_request_with_url_query_param_redirects_to_auth_url(self):
+        """The request is redirected and the code_verifier is stored in the session."""
+        readeck_url = "https://readeck.example.com"
+        with self.patch_request_client_id():
+            response = self.client.get(self.view_url, data={"url": quote(readeck_url)})
+
+        self.assertEqual(response.status_code, HTTPStatus.FOUND)
+        self.assertIsNotNone(self.client.session["readeck_oauth_code_verifier"])
 
     def test_handles_client_id_request_bad(self):
         """The response includes the error messages if the client id request is bad."""
@@ -252,16 +254,8 @@ class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
             "error_description": "Please send a valid client.",
         }
         error = HTTPError(response=response)
-        with mock.patch(
-            "bookmarks.views.settings.request_client_id",
-            MagicMock(side_effect=error),
-        ):
-            response = self.client.get(
-                reverse(
-                    "linkding:settings.integrations.create_readeck_integration",
-                ),
-                data={"url": quote(readeck_url)},
-            )
+        with self.patch_request_client_id(MagicMock(side_effect=error)):
+            response = self.client.get(self.view_url, data={"url": quote(readeck_url)})
 
         self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertContains(response, "invalid_client")
