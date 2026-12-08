@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, quote, urljoin, urlsplit
 from django.conf import settings
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
-from requests.exceptions import HTTPError
+from requests.exceptions import ConnectionError, HTTPError
 
 from bookmarks.forms import NewReadeckIntegrationForm, ReadeckIntegrationForm
 from bookmarks.models import ReadeckIntegration
@@ -397,6 +397,16 @@ class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
         self.assertContains(response, "invalid_client")
         self.assertContains(response, "Please send a valid client.")
 
+    def test_handles_client_id_request_connection_error(self):
+        """The response includes error messages if there is a connection error."""
+        readeck_url = "https://readeck.example.com"
+        with self.patch_request_client_id(MagicMock(side_effect=ConnectionError())):
+            response = self.client.get(self.view_url, data={"url": quote(readeck_url)})
+
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertContains(response, "Connection aborted")
+        self.assertContains(response, "Connection to Readeck instance unsuccessful.")
+
     def test_handles_invalid_client_id_request_response(self):
         """The response includes the error messages if the client id is missing."""
         readeck_url = "https://readeck.example.com"
@@ -457,6 +467,20 @@ class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
         self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertContains(response, "invalid_client")
         self.assertContains(response, "Please send a valid client.")
+
+    def test_handles_token_request_connection_error(self):
+        """The response includes error messages if there is a connection error."""
+        readeck_params = {"code": "123abc", "state": "authorizing"}
+        session = self.client.session
+        session["readeck_oauth_code_verifier"] = "abc123"
+        session["readeck_url"] = "https://readeck.example.com"
+        session.save()
+        with self.patch_request_access_token(MagicMock(side_effect=ConnectionError())):
+            response = self.client.get(self.view_url, data=readeck_params)
+
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertContains(response, "Connection aborted")
+        self.assertContains(response, "Connection to Readeck instance unsuccessful.")
 
     def test_missing_session_variable(self):
         """The response is okay and instructs the user to try again."""

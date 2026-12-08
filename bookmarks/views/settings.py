@@ -27,7 +27,7 @@ from bookmarks.models import (
     GlobalSettings,
 )
 from bookmarks.services import exporter, importer, tasks
-from bookmarks.services.http_client import HTTPError
+from bookmarks.services.http_client import ConnectionError, HTTPError
 from bookmarks.services.readeck_oauth import (
     readeck_authorization_path,
     request_access_token,
@@ -352,6 +352,13 @@ def _redirect_to_readeck_authorization_url(
     except HTTPError as e:
         context = e.response.json()
         return render(request, template_name, context)
+    except ConnectionError as e:
+        context = {
+            "error": "Connection aborted",
+            "error_description": "Connection to Readeck instance unsuccessful.",
+        }
+        logger.error("Client id request connection error.", exc_info=e)
+        return render(request, template_name, context)
     except KeyError:
         context = {
             "error": "Invalid response",
@@ -389,6 +396,13 @@ def _request_readeck_access_token(
         request.session["readeck_access_token"] = token
     except HTTPError as e:
         context = e.response.json()
+        return render(request, template_name, context)
+    except ConnectionError as e:
+        context = {
+            "error": "Connection aborted",
+            "error_description": "Connection to Readeck instance unsuccessful.",
+        }
+        logger.error("Access token request connection error.", exc_info=e)
         return render(request, template_name, context)
     except KeyError:
         context = {
