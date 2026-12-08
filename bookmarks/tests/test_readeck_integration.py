@@ -360,3 +360,23 @@ class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
         self.assertEqual(args[0], readeck_url)
         self.assertEqual(args[1], readeck_params["code"])
         self.assertEqual(args[2], code_verifier)
+
+    def test_handles_token_request_bad(self):
+        """The response includes the error messages if the token request is bad."""
+        readeck_params = {"code": "123abc", "state": "authorizing"}
+        response = MagicMock()
+        response.json = lambda: {
+            "error": "invalid_client",
+            "error_description": "Please send a valid client.",
+        }
+        session = self.client.session
+        session["readeck_oauth_code_verifier"] = "abc123"
+        session["readeck_url"] = "https://readeck.example.com"
+        session.save()
+        error = HTTPError(response=response)
+        with self.patch_request_access_token(MagicMock(side_effect=error)):
+            response = self.client.get(self.view_url, data=readeck_params)
+
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertContains(response, "invalid_client")
+        self.assertContains(response, "Please send a valid client.")

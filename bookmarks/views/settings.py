@@ -354,7 +354,11 @@ def create_readeck_integration(request: HttpRequest):
         code = request.GET["code"]
         url = request.session["readeck_url"]
         code_verifier = request.session["readeck_oauth_code_verifier"]
-        token = request_access_token(url, code, code_verifier)
+        try:
+            token = request_access_token(url, code, code_verifier)
+        except HTTPError as e:
+            context = e.response.json()
+            return render(request, template_name, context)
 
         return HttpResponse(token)
 
