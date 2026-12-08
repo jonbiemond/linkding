@@ -324,62 +324,75 @@ def create_readeck_integration(request: HttpRequest):
     """Handle the Readeck OAuth flow and creating a new integration."""
     template_name = "settings/create_readeck_integration.html"
 
-    # redirect the user to the Readeck authorization url
     if request.GET and "url" in request.GET:
-        if urlsplit(django_settings.APP_URL).scheme != "https":
-            context = {
-                "error": "Invalid client",
-                "error_description": "Linkding must be served over HTTPS to authorize with Readeck.",
-            }
-            return render(request, template_name, context)
-
-        url = unquote(request.GET["url"])
-        try:
-            client_id = request_client_id(url)
-        except HTTPError as e:
-            context = e.response.json()
-            return render(request, template_name, context)
-        except KeyError:
-            context = {
-                "error": "Invalid response",
-                "error_description": "Readeck did not return the expected data.",
-            }
-            return render(request, template_name, context)
-
-        path, code_verifier = readeck_authorization_path(client_id)
-        # save the url and code_verifier for the token request step
-        request.session["readeck_url"] = url
-        request.session["readeck_oauth_code_verifier"] = code_verifier
-        return redirect(urljoin(url, path))
+        return _redirect_to_readeck_authorization_url(request, template_name)
 
     # after authorization Readeck redirects user back here
     if request.GET and "state" in request.GET:
-        if "error" in request.GET:
-            return render(request, template_name, request.GET)
-
-        code = request.GET["code"]
-        try:
-            url = request.session["readeck_url"]
-            code_verifier = request.session["readeck_oauth_code_verifier"]
-        except KeyError:
-            context = {
-                "error": "Missing session variable",
-                "error_description": "Please submit the url again on the integrations page.",
-            }
-            return render(request, template_name, context)
-
-        try:
-            token = request_access_token(url, code, code_verifier)
-        except HTTPError as e:
-            context = e.response.json()
-            return render(request, template_name, context)
-        except KeyError:
-            context = {
-                "error": "Invalid response",
-                "error_description": "Readeck did not return the expected data.",
-            }
-            return render(request, template_name, context)
-
-        return HttpResponse(token)
+        return _request_readeck_access_token(request, template_name)
 
     return HttpResponseBadRequest()
+
+
+def _redirect_to_readeck_authorization_url(
+    request: HttpRequest, template_name: str
+) -> HttpResponse:
+    """Request a client id from the Readeck API and redirect user to authorize."""
+    if urlsplit(django_settings.APP_URL).scheme != "https":
+        context = {
+            "error": "Invalid client",
+            "error_description": "Linkding must be served over HTTPS to authorize with Readeck.",
+        }
+        return render(request, template_name, context)
+
+    url = unquote(request.GET["url"])
+    try:
+        client_id = request_client_id(url)
+    except HTTPError as e:
+        context = e.response.json()
+        return render(request, template_name, context)
+    except KeyError:
+        context = {
+            "error": "Invalid response",
+            "error_description": "Readeck did not return the expected data.",
+        }
+        return render(request, template_name, context)
+
+    path, code_verifier = readeck_authorization_path(client_id)
+    # save the url and code_verifier for the token request step
+    request.session["readeck_url"] = url
+    request.session["readeck_oauth_code_verifier"] = code_verifier
+    return redirect(urljoin(url, path))
+
+
+def _request_readeck_access_token(
+    request: HttpRequest, template_name: str
+) -> HttpResponse:
+    """Request an access token from Readeck."""
+    if "error" in request.GET:
+        return render(request, template_name, request.GET)
+
+    code = request.GET["code"]
+    try:
+        url = request.session["readeck_url"]
+        code_verifier = request.session["readeck_oauth_code_verifier"]
+    except KeyError:
+        context = {
+            "error": "Missing session variable",
+            "error_description": "Please submit the url again on the integrations page.",
+        }
+        return render(request, template_name, context)
+
+    try:
+        token = request_access_token(url, code, code_verifier)
+    except HTTPError as e:
+        context = e.response.json()
+        return render(request, template_name, context)
+    except KeyError:
+        context = {
+            "error": "Invalid response",
+            "error_description": "Readeck did not return the expected data.",
+        }
+        return render(request, template_name, context)
+
+    return HttpResponse(token)
