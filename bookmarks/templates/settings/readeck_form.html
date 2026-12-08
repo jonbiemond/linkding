@@ -1,0 +1,37 @@
+{% load static %}
+{% load shared %}
+<div class="readeck-form">
+  {% csrf_token %}
+  {{ form.auto_close }}
+  <div class="form-group">
+    <div class="d-flex justify-between align-baseline">
+      {% formlabel form.name "Name" %}
+      <div class="flex"></div>
+    </div>
+    {% formfield form.name %}
+  </div>
+  <div class="form-group">
+    {% formlabel form.url "URL" %}
+    <div class="has-icon-right">{% formfield form.url %}</div>
+    {{ form.url.errors }}
+  </div>
+  <div class="form-group">
+    {% formlabel form.tag_filter "Tag" %}
+    {% formfield form.tag_filter has_help=True %}
+    {% formhelp form.tag_filter %}
+      Optionally enter one tag <strong>without</strong> the hash (#) to filter bookmarks by.
+    {% endformhelp %}
+    <div class="form-input-hint auto-tags"></div>
+  </div>
+  <div class="divider"></div>
+  <div class="form-group d-flex justify-between">
+    {% if form.is_auto_close %}
+      <input type="submit" value="Save and close" class="btn btn-primary btn-wide">
+    {% else %}
+      <input type="submit"
+             value="Save"
+             class="btn btn-primary btn-wide">
+    {% endif %}
+    <a href="{{ return_url }}" class="btn">Cancel</a>
+  </div>
+</div>

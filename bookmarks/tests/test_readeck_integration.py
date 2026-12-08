@@ -483,3 +483,19 @@ class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
         self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertContains(response, "Invalid response")
         self.assertContains(response, "Readeck did not return the expected data.")
+
+    def test_get_request_includes_form_with_url_and_token(self):
+        """The response includes a form with the URL and token."""
+        readeck_params = {"code": "123abc", "state": "authorizing"}
+        readeck_url = "https://readeck.example.com"
+        access_token = "api-token"
+        session = self.client.session
+        session["readeck_oauth_code_verifier"] = "abc123"
+        session["readeck_url"] = readeck_url
+        session.save()
+        with self.patch_request_access_token(MagicMock(return_value=access_token)):
+            response = self.client.get(self.view_url, data=readeck_params)
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertTemplateUsed(response, "settings/create_readeck_integration.html")
+        self.assertContains(response, readeck_url)
+        self.assertEqual(self.client.session["readeck_access_token"], access_token)

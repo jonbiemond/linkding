@@ -17,6 +17,7 @@ from django.utils import timezone
 from bookmarks.forms import (
     GlobalSettingsForm,
     NewReadeckIntegrationForm,
+    ReadeckIntegrationForm,
     UserProfileForm,
 )
 from bookmarks.models import (
@@ -385,6 +386,7 @@ def _request_readeck_access_token(
 
     try:
         token = request_access_token(url, code, code_verifier)
+        request.session["readeck_access_token"] = token
     except HTTPError as e:
         context = e.response.json()
         return render(request, template_name, context)
@@ -395,4 +397,5 @@ def _request_readeck_access_token(
         }
         return render(request, template_name, context)
 
-    return HttpResponse(token)
+    form = ReadeckIntegrationForm(user=request.user, url=url)
+    return render(request, template_name, context={"form": form})
