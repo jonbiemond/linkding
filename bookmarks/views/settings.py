@@ -352,8 +352,16 @@ def create_readeck_integration(request: HttpRequest):
             return render(request, template_name, request.GET)
 
         code = request.GET["code"]
-        url = request.session["readeck_url"]
-        code_verifier = request.session["readeck_oauth_code_verifier"]
+        try:
+            url = request.session["readeck_url"]
+            code_verifier = request.session["readeck_oauth_code_verifier"]
+        except KeyError:
+            context = {
+                "error": "Missing session variable",
+                "error_description": "Please submit the url again on the integrations page.",
+            }
+            return render(request, template_name, context)
+
         try:
             token = request_access_token(url, code, code_verifier)
         except HTTPError as e:

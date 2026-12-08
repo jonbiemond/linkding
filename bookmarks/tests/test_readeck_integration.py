@@ -380,3 +380,15 @@ class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
         self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertContains(response, "invalid_client")
         self.assertContains(response, "Please send a valid client.")
+
+    def test_missing_session_variable(self):
+        """The response is okay and instructs the user to try again."""
+        readeck_params = {"code": "123abc", "state": "authorizing"}
+        with self.patch_request_access_token():
+            response = self.client.get(self.view_url, data=readeck_params)
+
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertContains(response, "Missing session variable")
+        self.assertContains(
+            response, "Please submit the url again on the integrations page."
+        )
