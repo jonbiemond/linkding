@@ -36,7 +36,17 @@ def request_access_token(url: str, authorization_code: str, code_verifier: str):
     with post(url=endpoint, params=payload) as response:
         if response.status_code == HTTPStatus.BAD_REQUEST:
             raise HTTPError(response=response)
-        access_token = response.json()["access_token"]
+        try:
+            access_token = response.json()["access_token"]
+            logger.debug(
+                f"Bad access token request: {response.json()}\n\tRequest payload: {payload}"
+            )
+        except KeyError as e:
+            logger.error(
+                f"Missing 'access_token' from Readeck response: {response.json()}",
+                exc_info=e,
+            )
+            raise e
 
     return access_token
 
@@ -90,7 +100,14 @@ def request_client_id(url: str) -> str:
                 f"Bad client id request: {response.json()}\n\tRequest payload: {payload}"
             )
             raise HTTPError(response=response)
-        client_id = response.json()["client_id"]
+        try:
+            client_id = response.json()["client_id"]
+        except KeyError as e:
+            logger.error(
+                f"Missing 'client_id' from Readeck response: {response.json()}",
+                exc_info=e,
+            )
+            raise e
 
     return client_id
 

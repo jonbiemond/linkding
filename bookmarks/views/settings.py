@@ -339,6 +339,12 @@ def create_readeck_integration(request: HttpRequest):
         except HTTPError as e:
             context = e.response.json()
             return render(request, template_name, context)
+        except KeyError:
+            context = {
+                "error": "Invalid response",
+                "error_description": "Readeck did not return the expected data.",
+            }
+            return render(request, template_name, context)
 
         path, code_verifier = readeck_authorization_path(client_id)
         # save the url and code_verifier for the token request step
@@ -366,6 +372,12 @@ def create_readeck_integration(request: HttpRequest):
             token = request_access_token(url, code, code_verifier)
         except HTTPError as e:
             context = e.response.json()
+            return render(request, template_name, context)
+        except KeyError:
+            context = {
+                "error": "Invalid response",
+                "error_description": "Readeck did not return the expected data.",
+            }
             return render(request, template_name, context)
 
         return HttpResponse(token)

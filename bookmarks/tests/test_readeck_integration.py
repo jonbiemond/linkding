@@ -245,6 +245,19 @@ class ServicesTestCase(SimpleTestCase):
             )
         self.assertEqual(access_token, expected_access_token)
 
+    def test_token_request_raises_exception_on_missing_data(self):
+        """A KeyError is raised if the access token is missing from the response."""
+        mock_payload = {"id": "abcde", "scope": "bookmarks:write"}
+        mock_request = self.mock_request_response(mock_payload, HTTPStatus.OK)
+        with (
+            mock.patch(
+                "bookmarks.services.http_client.request",
+                mock_request,
+            ),
+            self.assertRaises(KeyError),
+        ):
+            request_access_token("https://readeck.com", "auth-code", "code-verifier")
+
     def test_token_request_raises_exception_for_bad_request(self):
         """The bad request response is raised as an exception."""
         mock_payload = {
@@ -330,6 +343,16 @@ class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
         self.assertContains(response, "invalid_client")
         self.assertContains(response, "Please send a valid client.")
 
+    def test_handles_invalid_client_id_request_response(self):
+        """The response includes the error messages if the client id is missing."""
+        readeck_url = "https://readeck.example.com"
+        with self.patch_request_client_id(MagicMock(side_effect=KeyError())):
+            response = self.client.get(self.view_url, data={"url": quote(readeck_url)})
+
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertContains(response, "Invalid response")
+        self.assertContains(response, "Readeck did not return the expected data.")
+
     def test_get_request_authorization_error(self):
         """The response is okay, and the errors are displayed."""
         readeck_params = {
@@ -392,3 +415,17 @@ class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
         self.assertContains(
             response, "Please submit the url again on the integrations page."
         )
+
+    def test_handles_invalid_token_request_response(self):
+        """The response includes the error messages if the access token is missing."""
+        readeck_params = {"code": "123abc", "state": "authorizing"}
+        session = self.client.session
+        session["readeck_oauth_code_verifier"] = "abc123"
+        session["readeck_url"] = "https://readeck.example.com"
+        session.save()
+        with self.patch_request_access_token(MagicMock(side_effect=KeyError())):
+            response = self.client.get(self.view_url, data=readeck_params)
+
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertContains(response, "Invalid response")
+        self.assertContains(response, "Readeck did not return the expected data.")
