@@ -10,7 +10,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from requests.exceptions import HTTPError
 
-from bookmarks.forms import NewReadeckIntegrationForm
+from bookmarks.forms import NewReadeckIntegrationForm, ReadeckIntegrationForm
 from bookmarks.models import ReadeckIntegration
 from bookmarks.services.readeck_oauth import (
     pkce_code_challenge,
@@ -276,6 +276,60 @@ class ServicesTestCase(SimpleTestCase):
                 "https://readeck.example.com", "auth-code", "code-verifier"
             )
         self.assertEqual(e.exception.response.json(), mock_payload)
+
+
+class FormTestCase(TestCase, BookmarkFactoryMixin):
+    """The ReadeckIntegrationForm handles creating and editing integrations."""
+
+    def test_set_url_values(self):
+        """The url field is populated."""
+        user = self.get_or_create_test_user()
+        url = quote("https://readeck.example.com", safe="")
+        form = ReadeckIntegrationForm(user=user, url=url)
+        self.assertEqual(form.fields["url"].initial, "https://readeck.example.com")
+
+    def test_auth_token_required_with_data(self):
+        """The form raises a TypeError if initiated with data but not the auth token."""
+        user = self.get_or_create_test_user()
+        data = {"name": "example", "tag_filter": "tag1"}
+        with self.assertRaises(TypeError) as e:
+            ReadeckIntegrationForm(
+                data=data, user=user, url="https://readeck.example.com"
+            )
+        self.assertEqual(
+            str(e.exception),
+            "Missing 'auth_token' argument. Must provide auth token with data.",
+        )
+
+    def test_tag_filter_accepts_maximum_one_tag(self):
+        """The form is invalid if more than one tag is supplied."""
+        user = self.get_or_create_test_user()
+        data = {"name": "example", "tag_filter": "tag1 tag2"}
+        form = ReadeckIntegrationForm(
+            data=data,
+            user=user,
+            url="https://readeck.example.com",
+            auth_token="api-token",
+        )
+        self.assertFalse(form.is_valid())
+        self.assertEqual(
+            form.errors["tag_filter"], ["Only one tag, without spaces is allowed."]
+        )
+
+    def test_save_creates_new_integration(self):
+        """The new integration is saved to the database."""
+        user = self.get_or_create_test_user()
+        data = {"name": "example", "tag_filter": ""}
+        form = ReadeckIntegrationForm(
+            data=data,
+            user=user,
+            url="https://readeck.example.com",
+            auth_token="api-token",
+        )
+        self.assertTrue(form.is_valid())
+        instance = form.save()
+        self.assertIsNotNone(instance.pk)
+        self.assertEqual(instance.auth_token, "api-token")
 
 
 @override_settings(APP_URL="https://localhost:8000")

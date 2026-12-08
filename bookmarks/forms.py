@@ -1,5 +1,8 @@
+from urllib.parse import unquote
+
 from django import forms
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
@@ -8,6 +11,7 @@ from bookmarks.models import (
     BookmarkBundle,
     BookmarkSearch,
     GlobalSettings,
+    ReadeckIntegration,
     Tag,
     UserProfile,
     build_tag_string,
@@ -390,4 +394,47 @@ class NewReadeckIntegrationForm(forms.Form):
 
     from the user so it can be passed to the OAuth flow."""
 
-    url = forms.URLField(required=True)
+    url = forms.URLField(required=True, widget=FormInput)
+
+
+class ReadeckIntegrationForm(forms.ModelForm):
+    """Handles creating and editing the integration."""
+
+    name = forms.CharField(required=True, widget=FormInput)
+    url = forms.CharField(required=True, widget=FormInput, disabled=True)
+    tag_filter = forms.CharField(required=False, widget=TagAutocomplete)
+
+    class Meta:
+        model = ReadeckIntegration
+        fields = ("name", "url", "tag_filter")
+
+    def __init__(self, user, url=None, auth_token=None, *args, **kwargs):
+        super().__init__(*args, **kwargs, error_class=FormErrorList)
+        if url is not None:
+            url = unquote(url)
+        self.user = user
+        self.fields["url"].initial = url
+
+        if not self.data and url is None:
+            raise TypeError("Missing 'url' argument. Must provide url on init.")
+
+        if self.data and auth_token is None:
+            raise TypeError(
+                "Missing 'auth_token' argument. Must provide auth token with data."
+            )
+
+        self.instance.auth_token = auth_token
+
+    def clean_tag_filter(self):
+        tag = self.cleaned_data["tag_filter"]
+        if len(tag.split(" ")) > 1:
+            raise ValidationError("Only one tag, without spaces is allowed.")
+        return tag
+
+    def save(self, commit=True):
+        integration = super().save(commit=False)
+        if not self.instance.pk:
+            integration.owner = self.user
+        if commit:
+            integration.save()
+        return integration
