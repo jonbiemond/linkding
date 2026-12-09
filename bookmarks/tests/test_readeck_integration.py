@@ -523,3 +523,34 @@ class CreateViewTestCase(TestCase, BookmarkFactoryMixin):
         self.assertTemplateUsed(response, "settings/create_readeck_integration.html")
         self.assertContains(response, readeck_url)
         self.assertEqual(self.client.session["readeck_access_token"], access_token)
+
+    def test_post_creates_new_integration(self):
+        """The response redirects to integrations and a new integration is saved."""
+        readeck_url = "https://readeck.example.com"
+        session = self.client.session
+        session["readeck_url"] = readeck_url
+        session["readeck_access_token"] = "api-token"
+        session.save()
+        data = {
+            "url": readeck_url,
+            "name": "Example",
+            "tag_filter": "",
+        }
+        response = self.client.post(self.view_url, data=data)
+        self.assertRedirects(response, reverse("linkding:settings.integrations"))
+        self.assertEqual(ReadeckIntegration.objects.count(), 1)
+
+    def test_post_invalid_data(self):
+        """The response is okay."""
+        readeck_url = "https://readeck.example.com"
+        session = self.client.session
+        session["readeck_url"] = readeck_url
+        session["readeck_access_token"] = "api-token"
+        session.save()
+        data = {
+            "url": readeck_url,
+            "name": "Example",
+            "tag_filter": "tag1 tag2",
+        }
+        response = self.client.post(self.view_url, data=data)
+        self.assertEqual(response.status_code, HTTPStatus.OK)

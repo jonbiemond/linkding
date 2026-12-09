@@ -332,6 +332,20 @@ def create_readeck_integration(request: HttpRequest):
     if request.GET and "state" in request.GET:
         return _request_readeck_access_token(request, template_name)
 
+    if request.POST:
+        url = request.session["readeck_url"]
+        access_token = request.session["readeck_access_token"]
+        form = ReadeckIntegrationForm(
+            user=request.user, data=request.POST, url=url, auth_token=access_token
+        )
+
+        if not form.is_valid():
+            context = {"form": form}
+            return render(request, template_name, context)
+
+        form.save()
+        return redirect(reverse("linkding:settings.integrations"))
+
     return HttpResponseBadRequest()
 
 
