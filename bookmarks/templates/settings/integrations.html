@@ -1,4 +1,5 @@
 {% extends "shared/layout.html" %}
+{% load shared %}
 {% block head %}
   {% with page_title="Integrations - Linkding" %}{{ block.super }}{% endwith %}
 {% endblock %}
@@ -23,7 +24,7 @@
       </ul>
       <p>
         The extension is <a href="https://github.com/sissbruecker/linkding-extension"
-    target="_blank">open source</a>
+                            target="_blank">open source</a>
         as well, which enables you to build and manually load it into any browser that supports Chrome extensions.
       </p>
       <h2>Bookmarklet</h2>
@@ -34,7 +35,7 @@
       <ul>
         <li>
           Choose your preferred method for detecting website titles and descriptions below (<a href="https://linkding.link/troubleshooting/#automatically-detected-title-and-description-are-incorrect"
-   target="_blank">Help</a>)
+                                                                                               target="_blank">Help</a>)
         </li>
         <li>Drag the bookmarklet below into your browser's bookmark bar / toolbar</li>
         <li>Open the website that you want to bookmark</li>
@@ -183,6 +184,20 @@
       })();
     </script>
     </turbo-frame>
+    <section aria-labelledby="readeck-heading">
+      <h2 id="readeck-heading">Readeck</h2>
+      <p>Send bookmarks to your Readeck account.</p>
+      <form action="{% url 'linkding:settings.integrations.create_readeck_integration' %}" method="get">
+        <div class="readeck-form">
+          <div class="form-group">
+            {% formlabel readeck_form.url "New Readeck integration URL" %}
+            <div class="has-icon-right">{% formfield readeck_form.url autofocus=True %}</div>
+            {{ readeck_form.url.errors }}
+          </div>
+          <button type="submit" class="btn">Authorize</button>
+        </div>
+      </form>
+    </section>
     <section aria-labelledby="rss-feeds-heading">
       <h2 id="rss-feeds-heading">RSS Feeds</h2>
       <p>The following URLs provide RSS feeds for your bookmarks:</p>
@@ -229,7 +244,7 @@
         credential.</strong>
         Any party with access to these URLs can read all your bookmarks.
         If you think that a URL was compromised you can delete the feed token for your user in the <a target="_blank"
-    href="{% url 'admin:bookmarks_feedtoken_changelist' %}">admin panel</a>.
+                                                                                                      href="{% url 'admin:bookmarks_feedtoken_changelist' %}">admin panel</a>.
         After deleting the feed token, new URLs will be generated when you reload this settings page.
       </p>
     </section>

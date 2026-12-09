@@ -55,6 +55,8 @@ logger = logging.getLogger(__name__)
 
 # Re-exported so that callers do not need to import requests themselves
 RequestException = requests.RequestException
+HTTPError = requests.exceptions.HTTPError
+ConnectionError = requests.exceptions.ConnectionError
 
 SETTING_NAME = "LD_ALLOWED_INTERNAL_HOSTS"
 ALLOW_ALL = "*"
@@ -308,3 +310,7 @@ def get(url: str, **kwargs) -> requests.Response:
 
 def head(url: str, **kwargs) -> requests.Response:
     return request("HEAD", url, **kwargs)
+
+
+def post(url: str, **kwargs) -> requests.Response:
+    return request("POST", url, **kwargs)

@@ -1,6 +1,7 @@
 import logging
 import time
 from functools import lru_cache
+from urllib.parse import unquote, urljoin, urlsplit
 
 import requests  # noqa: TID251 - fetches the fixed GitHub releases URL, not user URLs
 from django.conf import settings as django_settings
@@ -8,12 +9,17 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import prefetch_related_objects
-from django.http import HttpResponse, HttpResponseRedirect
-from django.shortcuts import render
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
-from bookmarks.forms import GlobalSettingsForm, UserProfileForm
+from bookmarks.forms import (
+    GlobalSettingsForm,
+    NewReadeckIntegrationForm,
+    ReadeckIntegrationForm,
+    UserProfileForm,
+)
 from bookmarks.models import (
     ApiToken,
     Bookmark,
@@ -21,6 +27,12 @@ from bookmarks.models import (
     GlobalSettings,
 )
 from bookmarks.services import exporter, importer, tasks
+from bookmarks.services.http_client import ConnectionError, HTTPError
+from bookmarks.services.readeck_oauth import (
+    readeck_authorization_path,
+    request_access_token,
+    request_client_id,
+)
 from bookmarks.type_defs import HttpRequest
 from bookmarks.utils import app_version
 from bookmarks.views import access
@@ -195,6 +207,7 @@ def integrations(request):
             "unread_feed_url": unread_feed_url,
             "shared_feed_url": shared_feed_url,
             "public_shared_feed_url": public_shared_feed_url,
+            "readeck_form": NewReadeckIntegrationForm(),
         },
     )
 
@@ -305,3 +318,112 @@ def _find_message_with_tag(messages, tag):
     for message in messages:
         if message.extra_tags == tag:
             return message
+
+
+@login_required
+def create_readeck_integration(request: HttpRequest):
+    """Handle the Readeck OAuth flow and creating a new integration."""
+    template_name = "settings/create_readeck_integration.html"
+
+    if request.GET and "url" in request.GET:
+        return _redirect_to_readeck_authorization_url(request, template_name)
+
+    # after authorization Readeck redirects user back here
+    if request.GET and "state" in request.GET:
+        return _request_readeck_access_token(request, template_name)
+
+    if request.POST:
+        url = request.session["readeck_url"]
+        access_token = request.session["readeck_access_token"]
+        form = ReadeckIntegrationForm(
+            user=request.user, data=request.POST, url=url, auth_token=access_token
+        )
+
+        if not form.is_valid():
+            context = {"form": form}
+            return render(request, template_name, context)
+
+        form.save()
+        return redirect(reverse("linkding:settings.integrations"))
+
+    return HttpResponseBadRequest()
+
+
+def _redirect_to_readeck_authorization_url(
+    request: HttpRequest, template_name: str
+) -> HttpResponse:
+    """Request a client id from the Readeck API and redirect user to authorize."""
+    if urlsplit(django_settings.APP_URL).scheme != "https":
+        context = {
+            "error": "Invalid client",
+            "error_description": "Linkding must be served over HTTPS to authorize with Readeck.",
+        }
+        return render(request, template_name, context)
+
+    url = unquote(request.GET["url"])
+    try:
+        client_id = request_client_id(url)
+    except HTTPError as e:
+        context = e.response.json()
+        return render(request, template_name, context)
+    except ConnectionError as e:
+        context = {
+            "error": "Connection aborted",
+            "error_description": "Connection to Readeck instance unsuccessful.",
+        }
+        logger.error("Client id request connection error.", exc_info=e)
+        return render(request, template_name, context)
+    except KeyError:
+        context = {
+            "error": "Invalid response",
+            "error_description": "Readeck did not return the expected data.",
+        }
+        return render(request, template_name, context)
+
+    path, code_verifier = readeck_authorization_path(client_id)
+    # save the url and code_verifier for the token request step
+    request.session["readeck_url"] = url
+    request.session["readeck_oauth_code_verifier"] = code_verifier
+    return redirect(urljoin(url, path))
+
+
+def _request_readeck_access_token(
+    request: HttpRequest, template_name: str
+) -> HttpResponse:
+    """Request an access token from Readeck."""
+    if "error" in request.GET:
+        return render(request, template_name, request.GET)
+
+    code = request.GET["code"]
+    try:
+        url = request.session["readeck_url"]
+        code_verifier = request.session["readeck_oauth_code_verifier"]
+    except KeyError:
+        context = {
+            "error": "Missing session variable",
+            "error_description": "Please submit the url again on the integrations page.",
+        }
+        return render(request, template_name, context)
+
+    try:
+        token = request_access_token(url, code, code_verifier)
+        request.session["readeck_access_token"] = token
+    except HTTPError as e:
+        context = e.response.json()
+        return render(request, template_name, context)
+    except ConnectionError as e:
+        context = {
+            "error": "Connection aborted",
+            "error_description": "Connection to Readeck instance unsuccessful.",
+        }
+        logger.error("Access token request connection error.", exc_info=e)
+        return render(request, template_name, context)
+    except KeyError:
+        context = {
+            "error": "Invalid response",
+            "error_description": "Readeck did not return the expected data.",
+        }
+        return render(request, template_name, context)
+
+    form = ReadeckIntegrationForm(user=request.user, url=url)
+    return render(request, template_name, context={"form": form})

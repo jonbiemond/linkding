@@ -1,0 +1,23 @@
+{% extends "shared/layout.html" %}
+{% block head %}
+  {% with page_title="New Readeck integration - Linkding" %}{{ block.super }}{% endwith %}
+{% endblock %}
+{% block content %}
+  <div class="readeck-integration-form-page">
+    <main aria-labelledby="main-heading">
+      <div class="section-header">
+        <h1 id="main-heading">New Readeck integration</h1>
+      </div>
+      {% if error %}
+        <p>There was a problem authorizing with Readeck.</p>
+        <p><b>Error</b>: {{ error }}, {{ error_description }}</p>
+      {% else %}
+        <ld-form data-submit-on-ctrl-enter>
+          <form action="{% url 'linkding:bookmarks.new' %}" method="post">
+            {% include "settings/readeck_form.html" %}
+          </form>
+        </ld-form>
+      {% endif %}
+    </main>
+  </div>
+{% endblock %}
